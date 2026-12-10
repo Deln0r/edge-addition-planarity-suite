@@ -106,5 +106,41 @@ int main(int argc, char *argv[])
            MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, cp1252, -1, w, MAX_PATH));
     printf("7. the same without MB_ERR_INVALID_CHARS: %d\n",
            MultiByteToWideChar(CP_UTF8, 0, cp1252, -1, w, MAX_PATH));
+    /* A file left under the code page reading by an older build, and the
+       rightly named file next to it: which one does fopen() read? */
+    remove(utf8);
+    f = fopen(utf8, "w");
+    if (f)
+    {
+        fputs("old", f);
+        fclose(f);
+    }
+    f = openUtf8(utf8, L"w");
+    if (f)
+    {
+        fputs("new", f);
+        fclose(f);
+    }
+    listDir("with both there");
+    {
+        char buf[16] = "";
+        f = fopen(utf8, "r");
+        if (f)
+        {
+            if (fgets(buf, sizeof(buf), f) == NULL)
+                buf[0] = '\0';
+            fclose(f);
+        }
+        printf("8. both files there, fopen(UTF-8 name, \"r\") reads: %s\n", f ? buf : "NULL");
+        buf[0] = '\0';
+        f = openUtf8(utf8, L"r");
+        if (f)
+        {
+            if (fgets(buf, sizeof(buf), f) == NULL)
+                buf[0] = '\0';
+            fclose(f);
+        }
+        printf("9. both files there, _wfopen(converted name, \"r\") reads: %s\n", f ? buf : "NULL");
+    }
     return 0;
 }
