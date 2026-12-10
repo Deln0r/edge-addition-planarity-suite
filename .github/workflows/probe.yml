@@ -1,0 +1,55 @@
+# A probe for issue #383 of the planarity suite: fopen() and _wfopen() with
+# UTF-8 file names under the Windows compilers the project builds with.
+name: probe 383
+on:
+  push:
+    branches: [probe-383-windows]
+permissions:
+  contents: read
+jobs:
+  msvc:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: build and run
+        shell: pwsh
+        run: |
+          cl /nologo /W4 probe.c /Fe:probe.exe
+          ./probe.exe "đồ-thị.txt"
+  msys2:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sys: [MINGW64, MINGW32, UCRT64, CLANG64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.sys }}
+          pacboy: toolchain
+      - name: build
+        shell: msys2 {0}
+        run: |
+          cc --version | head -1
+          cc -Wall -Wextra -o probe.exe probe.c
+      - name: run
+        shell: pwsh
+        run: ./probe.exe "đồ-thị.txt"
+  msys2-arm:
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANGARM64
+          pacboy: toolchain
+      - name: build
+        shell: msys2 {0}
+        run: |
+          cc --version | head -1
+          cc -Wall -Wextra -o probe.exe probe.c
+      - name: run
+        shell: pwsh
+        run: ./probe.exe "đồ-thị.txt"
