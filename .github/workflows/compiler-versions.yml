@@ -1,6 +1,8 @@
 name: Compiler Version Compatibility
 # Currently, we are prioritizing gcc and clang for maximum version compatibility
 on:
+  push:
+    branches: [ ci-383 ]
   workflow_dispatch:
   pull_request:
     branches: [ '**' ]
