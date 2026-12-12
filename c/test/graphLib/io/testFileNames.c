@@ -256,7 +256,7 @@ static int nameExists(char const *name, int reading)
 
 static int makeDirByName(char const *name)
 {
-    int Result = NOTOK;
+    int Result = OK;
     wchar_t *wideName = widenName(name, NAME_IS_UTF8);
 
     if (wideName != NULL)
@@ -264,13 +264,15 @@ static int makeDirByName(char const *name)
         Result = CreateDirectoryW(wideName, NULL) ? OK : NOTOK;
         free(wideName);
     }
+    else
+        Result = NOTOK;
 
     return Result;
 }
 
 static int visitDir(char const *dirName, int removeContents, int removeItself, int *pNumEntries)
 {
-    int Result = NOTOK;
+    int Result = OK;
     wchar_t *wideName = widenName(dirName, NAME_IS_UTF8);
 
     if (pNumEntries != NULL)
@@ -281,6 +283,8 @@ static int visitDir(char const *dirName, int removeContents, int removeItself, i
         Result = visitWideDir(wideName, removeContents, removeItself, pNumEntries);
         free(wideName);
     }
+    else
+        Result = NOTOK;
 
     return Result;
 }
@@ -505,7 +509,7 @@ static char *nameInTestDir(char const *fileName)
 static int writeTextByName(char const *name, int reading, char const *text)
 {
     FILE *theFile = openForWritingByName(name, reading);
-    int Result = NOTOK;
+    int Result = OK;
 
     if (theFile != NULL)
     {
@@ -513,6 +517,8 @@ static int writeTextByName(char const *name, int reading, char const *text)
         if (fclose(theFile) != 0)
             Result = NOTOK;
     }
+    else
+        Result = NOTOK;
 
     return Result;
 }

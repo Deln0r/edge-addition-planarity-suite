@@ -19,10 +19,7 @@ See the LICENSE.TXT file for licensing information.
 
 // The graphLib gp_ErrorMessage() and gp_Message() calls are suppressed by
 // default, but an application can turn them on if desired.
-unsigned quietMode = QUIETMODE_ALL;
-
-// The flags that apply to the graphLib as a whole. None is set by default.
-int graphLibFlags = 0;
+static unsigned quietMode = QUIETMODE_ALL;
 
 unsigned gp_GetQuietMode(void)
 {
@@ -33,6 +30,9 @@ void gp_SetQuietMode(unsigned newQuietMode)
 {
     quietMode = newQuietMode;
 }
+
+// The flags that apply to the graphLib as a whole. None is set by default.
+static int graphLibFlags = 0;
 
 int gp_GetLibraryFlags(void)
 {
@@ -61,13 +61,20 @@ static wchar_t *_gp_WidenUtf8String(char const *str)
     int numWideChars = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, str, -1, NULL, 0);
 
     if (numWideChars <= 0)
+    {
+        gp_ErrorMessage("Failed to calculate wide width for a UTF-8 string.");
         return NULL;
+    }
 
     if ((wideStr = (wchar_t *)malloc((size_t)numWideChars * sizeof(wchar_t))) == NULL)
+    {
+        gp_ErrorMessage("Memory allocation failure.");
         return NULL;
+    }
 
     if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, str, -1, wideStr, numWideChars) != numWideChars)
     {
+        gp_ErrorMessage("Failed to widen UTF-8 string.");
         free(wideStr);
         return NULL;
     }
@@ -93,6 +100,8 @@ static wchar_t *_gp_WidenUtf8String(char const *str)
 
 FILE *_gp_OpenFile(char const *fileName, char const *mode, int *pOpenedWithWideName)
 {
+    FILE *theFile = NULL;
+
     if (pOpenedWithWideName != NULL)
         (*pOpenedWithWideName) = FALSE;
 
@@ -102,32 +111,44 @@ FILE *_gp_OpenFile(char const *fileName, char const *mode, int *pOpenedWithWideN
 #ifdef WINDOWS
     if (gp_GetLibraryFlags() & LIBRARYFLAGS_UTF8_FILE_NAMES)
     {
-        FILE *theFile = NULL;
         wchar_t wideMode[8];
         wchar_t *wideFileName = NULL;
         size_t modeLength = strlen(mode);
 
         if (modeLength >= sizeof(wideMode) / sizeof(wideMode[0]))
+        {
+            gp_ErrorMessage("Unexpected file mode descriptor.");
             return NULL;
+        }
 
         // The modes are ASCII, so each character widens to itself
         for (size_t i = 0; i <= modeLength; i++)
             wideMode[i] = (wchar_t)(unsigned char)mode[i];
 
         if ((wideFileName = _gp_WidenUtf8String(fileName)) == NULL)
+        {
+            gp_ErrorMessage("Failed to widen UTF-8 encoded file name string.");
             return NULL;
+        }
 
         theFile = _wfopen(wideFileName, wideMode);
         free(wideFileName);
 
         if (theFile != NULL && pOpenedWithWideName != NULL)
             (*pOpenedWithWideName) = TRUE;
-
-        return theFile;
     }
+    else
+    {
+        theFile = fopen(fileName, mode);
+    }
+#else
+    theFile = fopen(fileName, mode);
 #endif
 
-    return fopen(fileName, mode);
+    if (theFile == NULL)
+        gp_ErrorMessage("Failed to open file '%s'", fileName);
+
+    return theFile;
 }
 
 /********************************************************************
@@ -144,28 +165,44 @@ FILE *_gp_OpenFile(char const *fileName, char const *mode, int *pOpenedWithWideN
 
 int _gp_RemoveFile(char const *fileName, int openedWithWideName)
 {
+    int Result = OK;
+
     if (fileName == NULL)
+    {
+        gp_ErrorMessage("Invalid parameters.");
         return NOTOK;
+    }
 
 #ifdef WINDOWS
     if (openedWithWideName)
     {
-        int Result = NOTOK;
         wchar_t *wideFileName = _gp_WidenUtf8String(fileName);
 
-        if (wideFileName != NULL)
+        if (wideFileName == NULL)
+        {
+            gp_ErrorMessage("Failed to widen UTF-8 encoded file name string.");
+            return NOTOK;
+        }
+        else 
         {
             Result = _wremove(wideFileName) == 0 ? OK : NOTOK;
             free(wideFileName);
         }
-
-        return Result;
+    }
+    else
+    {
+        Result = remove(fileName) == 0 ? OK : NOTOK;
     }
 #else
+    Result = remove(fileName) == 0 ? OK : NOTOK;
+    // This suppresses an unused parameter warning
     (void)openedWithWideName;
 #endif
 
-    return remove(fileName) == 0 ? OK : NOTOK;
+    if (Result != OK)
+        gp_ErrorMessage("Failed to remove file '%s'.", fileName);
+
+    return Result;
 }
 
 void gp_Message(const char *message, ...)
