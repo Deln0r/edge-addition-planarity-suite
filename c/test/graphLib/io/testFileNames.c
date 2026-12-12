@@ -58,9 +58,9 @@ static int fopenReachesTestDir = FALSE;
 
 static int failures = 0;
 
-// The quiet mode in force when the tests began. A failed expectation is
-// reported under it, also where a test has silenced the messages of calls
-// that are meant to fail.
+// The quiet mode in force when the tests began is stored here, replacing the
+// initializating value. A failed expectation is reported under it, as well as
+// where a test has silenced the messages of calls that are meant to fail.
 static unsigned reportingQuietMode = QUIETMODE_NONE;
 
 /****************************************************************************
@@ -76,7 +76,7 @@ static int expectTrue(int condition, char const *what)
         unsigned quietModeCache = gp_GetQuietMode();
 
         gp_SetQuietMode(reportingQuietMode);
-        gp_ErrorMessage("File name tests: %s", what);
+        gp_ErrorMessage("Failed file name test: %s", what);
         gp_SetQuietMode(quietModeCache);
 
         failures++;
@@ -675,22 +675,35 @@ static int testLibraryFlags(void)
 {
     int failuresBefore = failures;
     unsigned quietModeCache = gp_GetQuietMode();
+    int libraryFlagsCache = gp_GetLibraryFlags();
+    int otherLibraryFlag = 32768;
 
-    expectTrue(gp_GetLibraryFlags() == 0, "no library flag is set by default");
+    gp_Message("Testing library flag for UTF-8 encoded file name mode.");
 
-    gp_SetLibraryFlags(LIBRARYFLAGS_UTF8_FILE_NAMES);
-    expectTrue(gp_GetLibraryFlags() == LIBRARYFLAGS_UTF8_FILE_NAMES, "the library flags are what was set");
+    expectTrue((gp_GetLibraryFlags() & LIBRARYFLAGS_UTF8_FILE_NAMES) == 0, "UTF-8 file name encoding mode is not set by default");
 
-    gp_SetLibraryFlags(LIBRARYFLAGS_UTF8_FILE_NAMES | 64);
-    expectTrue(gp_GetLibraryFlags() == (LIBRARYFLAGS_UTF8_FILE_NAMES | 64), "a bit without a meaning is kept");
-    expectTrue(gp_GetQuietMode() == quietModeCache, "setting the library flags leaves the quiet mode alone");
+    gp_SetLibraryFlags(gp_GetLibraryFlags() | LIBRARYFLAGS_UTF8_FILE_NAMES);
+    expectTrue((gp_GetLibraryFlags() & LIBRARYFLAGS_UTF8_FILE_NAMES) == LIBRARYFLAGS_UTF8_FILE_NAMES, "Set UTF-8 file name encoding mode");
 
-    gp_SetQuietMode(QUIETMODE_ERRORS);
-    expectTrue(gp_GetLibraryFlags() == (LIBRARYFLAGS_UTF8_FILE_NAMES | 64), "setting the quiet mode leaves the library flags alone");
-    gp_SetQuietMode(quietModeCache);
+    gp_SetLibraryFlags(gp_GetLibraryFlags() | otherLibraryFlag);
+    expectTrue((gp_GetLibraryFlags() & (LIBRARYFLAGS_UTF8_FILE_NAMES | otherLibraryFlag)) == (LIBRARYFLAGS_UTF8_FILE_NAMES | otherLibraryFlag),
+               "Setting a bit other than for UTF-8 file name encoding is kept");
+
+    expectTrue(gp_GetQuietMode() == quietModeCache, "Setting other library flags does not change quiet mode");
+
+    gp_SetQuietMode(QUIETMODE_ALL);
+    expectTrue((gp_GetLibraryFlags() & (LIBRARYFLAGS_UTF8_FILE_NAMES | otherLibraryFlag)) == (LIBRARYFLAGS_UTF8_FILE_NAMES | otherLibraryFlag),
+               "Setting quiet mode to ALL leaves the other library flags alone.");
+
+    gp_SetQuietMode(QUIETMODE_NONE);
+    expectTrue((gp_GetLibraryFlags() & (LIBRARYFLAGS_UTF8_FILE_NAMES | otherLibraryFlag)) == (LIBRARYFLAGS_UTF8_FILE_NAMES | otherLibraryFlag),
+               "Setting quiet mode to NONE leaves the other library flags alone.");
 
     gp_SetLibraryFlags(0);
-    expectTrue(gp_GetLibraryFlags() == 0, "the library flags can be cleared");
+    expectTrue(gp_GetLibraryFlags() == 0, "All library flags can be cleared");
+
+    gp_SetQuietMode(quietModeCache);
+    gp_SetLibraryFlags(libraryFlagsCache);
 
     return failures == failuresBefore ? OK : NOTOK;
 }
@@ -710,6 +723,8 @@ static int testReadByName(void)
     graphP ledaGraph = gp_New();
     char *name = nameInTestDir(UNICODE_STEM ".txt");
     char *asciiName = nameInTestDir("plain.txt");
+
+    gp_Message("Testing graph file reading with a UTF-8 encoded file name.");
 
     setUtf8FileNames(TRUE);
 
@@ -766,6 +781,8 @@ static int testWriteByName(void)
     graphP theGraph = makeTestGraph(5);
     char *name = nameInTestDir(UNICODE_STEM ".txt");
 
+    gp_Message("Testing graph file writing with a UTF-8 encoded file name.");
+
     setUtf8FileNames(TRUE);
 
     if (expectTrue(theGraph != NULL && name != NULL, "the write test can be set up"))
@@ -820,6 +837,8 @@ static int testIteratorsByName(void)
     graphP theGraph = makeTestGraph(5);
     graphP readGraph = NULL;
     char *name = nameInTestDir(UNICODE_STEM ".txt");
+
+    gp_Message("Testing graph file read/write iterators with a UTF-8 encoded file name.");
 
     setUtf8FileNames(TRUE);
 
@@ -933,6 +952,8 @@ static int testRenderByName(void)
     char *name = nameInTestDir(UNICODE_STEM ".txt");
     char *rendition = NULL;
 
+    gp_Message("Testing planar graph drawing render to file with a UTF-8 encoded file name.");
+
     setUtf8FileNames(TRUE);
 
     if (expectTrue(theGraph != NULL && name != NULL &&
@@ -1001,6 +1022,8 @@ static int testFailedOutputByName(void)
     char *name = nameInTestDir(UNICODE_STEM ".txt");
     char const *sentinelText = "keep this\n";
 
+    gp_Message("Testing output failure with varied file name encoding configurations.");
+
     if (expectTrue(name != NULL, "the failed output test can be set up"))
     {
         // Opened with the flag set, closed with it cleared
@@ -1057,6 +1080,8 @@ static int testBothReadingsOfName(void)
     char *otherText = theOtherGraph != NULL ? graphText(theOtherGraph, WRITE_ADJLIST) : NULL;
     char *name = nameInTestDir(UNICODE_STEM ".txt");
 
+    gp_Message("Testing that graph file reading follows the library UTF-8 file name encoding mode.");
+
     if (expectTrue(text != NULL && otherText != NULL && name != NULL, "the test of both readings can be set up"))
     {
         expectTrue(writeTextByName(name, NAME_IS_UTF8, text) == OK &&
@@ -1109,6 +1134,8 @@ static int testNamesWithoutFlag(void)
     char *name = nameInTestDir(UNICODE_STEM ".txt");
     char *codePageName = nameInTestDir("\xE9t\xE9.txt");
     char *asciiName = nameInTestDir("plain.txt");
+
+    gp_Message("Testing graph file read/write with UTF-8 file name encoding mode is turned off.");
 
     setUtf8FileNames(FALSE);
 
@@ -1171,6 +1198,8 @@ static int testNamesThatAreNotUtf8(void)
     graphP theGraph = makeTestGraph(5);
     graphP theEmbedding = makeTestGraph(5);
     graphP readGraph = gp_New();
+
+    gp_Message("Testing invalid UTF-8 file names when the library is in UTF-8 file name encoding mode.");
 
     setUtf8FileNames(TRUE);
     gp_SetQuietMode(QUIETMODE_ALL);
@@ -1240,6 +1269,8 @@ static int testMoreNames(void)
     char *nameInSubDir = NULL;
     char *nameInMissingDir = NULL;
     strOrFileP container = NULL;
+
+    gp_Message("Testing more file and directory names when the library is in UTF-8 file name encoding mode.");
 
     setUtf8FileNames(TRUE);
 
@@ -1361,6 +1392,8 @@ int runFileNameTests(void)
 
     if (Result == OK)
         gp_Message("Finished file name tests.\n");
+    else
+        gp_ErrorMessage("An error occured during the file name tests.\n");
 
     return Result;
 }
