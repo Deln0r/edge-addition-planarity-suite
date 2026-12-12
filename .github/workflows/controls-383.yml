@@ -1,0 +1,66 @@
+# Mutation controls for the UTF-8 file name flag (issue #383), on a branch of
+# the fork only. Not for merging. Each mutation must make the file name tests
+# fail on Windows; the baseline must pass with the code page checks running.
+name: controls 383
+on:
+  push:
+    branches: [ci-383-controls]
+permissions:
+  contents: read
+jobs:
+  control:
+    name: ${{ matrix.mutation }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mutation:
+          - baseline
+          - open-ignores-flag
+          - wide-path-without-flag
+          - lenient-conversion
+          - narrow-remove
+          - remove-by-current-flag
+          - remove-by-either
+          - open-way-not-reported
+          - mode-not-converted
+          - render-on-fopen
+          - input-on-fopen
+          - output-on-fopen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          pacboy: toolchain
+      - name: mutate
+        shell: pwsh
+        run: python ci/mutate_383.py ${{ matrix.mutation }}
+      - name: build
+        shell: msys2 {0}
+        run: |
+          gcc -O1 -o planarity.exe c/planarityApp/*.c c/test/*.c c/test/graphLib/*.c \
+            c/test/graphLib/extensionSystem/*.c c/test/graphLib/io/*.c c/test/systemVerification/*.c \
+            c/graphLib/*.c c/graphLib/extensionSystem/*.c c/graphLib/homeomorphSearch/*.c \
+            c/graphLib/io/*.c c/graphLib/lowLevelUtils/*.c c/graphLib/planarityRelated/*.c
+      - name: run and judge
+        shell: pwsh
+        run: |
+          ./planarity.exe -test ./c/samples/ *> test.log
+          $code = $LASTEXITCODE
+          $log = Get-Content test.log -Raw
+          Select-String -Path test.log -Pattern "file name|File name|FAILED|succeeded\.$" | Select-Object -First 40 | ForEach-Object { $_.Line }
+          $ran = $log -match "Starting file name tests"
+          $skipped = $log -match "Skipping the checks that tell"
+          $nameFailure = $log -match "File name tests:"
+          $allPassed = $log -match "All tests have succeeded"
+          Write-Host "exit=$code ran=$ran skipped=$skipped nameFailure=$nameFailure allPassed=$allPassed"
+          if ("${{ matrix.mutation }}" -eq "baseline") {
+            if (-not $ran -or $skipped -or $nameFailure -or -not $allPassed) { Write-Host "CONTROL FAILED: the baseline did not pass with all checks running"; exit 1 }
+            Write-Host "BASELINE OK"
+            exit 0
+          } else {
+            if (-not $ran -or $skipped -or -not $nameFailure -or $allPassed) { Write-Host "CONTROL FAILED: the mutation was not caught by the file name tests"; exit 1 }
+            Write-Host "MUTATION CAUGHT"
+            exit 0
+          }
