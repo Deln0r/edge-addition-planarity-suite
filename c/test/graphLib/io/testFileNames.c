@@ -59,8 +59,9 @@ static int fopenReachesTestDir = FALSE;
 static int failures = 0;
 
 // The quiet mode in force when the tests began is stored here, replacing the
-// initializating value. A failed expectation is reported under it, as well as
-// where a test has silenced the messages of calls that are meant to fail.
+// initialization value below. A failed expectation is reported under the
+// stored quiet mode, as is the failure of a test that has silenced the
+// messages of calls that are meant to fail.
 static unsigned reportingQuietMode = QUIETMODE_NONE;
 
 /****************************************************************************
@@ -1393,7 +1394,7 @@ int runFileNameTests(void)
     if (Result == OK)
         gp_Message("Finished file name tests.\n");
     else
-        gp_ErrorMessage("An error occured during the file name tests.\n");
+        gp_ErrorMessage("An error occurred during the file name tests.\n");
 
     return Result;
 }
